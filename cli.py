@@ -56,7 +56,10 @@ def ingest(competitor: str, dry_run: bool, pages: int):
             review_chunks.extend(chunk_reviews(page_text, competitor, cfg["g2_url"], today))
     if not dry_run:
         all_chunks.extend(review_chunks)
-        click.echo(f"  ✓ {len(review_chunks)} review chunks ready")
+        if review_chunks:
+            click.echo(f"  ✓ {len(review_chunks)} review chunks ready")
+        elif review_pages:
+            click.echo("  ⚠ Reviews scraped but produced no chunks.", err=True)
 
     if dry_run or not all_chunks:
         if not dry_run:
