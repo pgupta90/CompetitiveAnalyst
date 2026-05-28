@@ -84,19 +84,21 @@ def chunk_reviews(text: str, competitor: str, url: str, date_scraped: str) -> li
         parts = re.split(r"\n{2,}", text)
 
     chunks = []
-    for i, part in enumerate(parts):
+    for part in parts:
         part = part.strip()
         if not part:
             continue
         event_date = _extract_date(part)
-        chunks.append(_make_chunk(part, competitor, "g2_review", url, date_scraped, event_date, i))
+        chunks.append(_make_chunk(part, competitor, "g2_review", url, date_scraped, event_date, len(chunks)))
     return chunks
 
 
 def chunk_by_tokens(text: str, max_tokens: int = 500, overlap: int = 50) -> list[str]:
+    if overlap >= max_tokens:
+        raise ValueError(f"overlap ({overlap}) must be less than max_tokens ({max_tokens})")
     words = text.split()
     if len(words) <= max_tokens:
-        return [text]
+        return [" ".join(words)]
 
     chunks = []
     start = 0
