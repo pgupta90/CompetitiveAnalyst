@@ -1,5 +1,6 @@
 import pytest
 from unittest.mock import MagicMock, patch
+from openai import OpenAIError
 from ingestion.embedder import embed_texts, embed_query
 
 FAKE_VECTOR = [0.1] * 1536
@@ -37,6 +38,6 @@ def test_embed_query_returns_single_vector(mocker):
 
 def test_embed_texts_invalid_api_key(mocker):
     mock_client = mocker.patch("ingestion.embedder._client")
-    mock_client.embeddings.create.side_effect = Exception("Invalid API key")
+    mock_client.embeddings.create.side_effect = OpenAIError("Invalid API key")
     with pytest.raises(RuntimeError, match="Embedding failed"):
         embed_texts(["hello"])
