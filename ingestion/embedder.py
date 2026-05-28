@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import OpenAI, OpenAIError
 
 load_dotenv()
 _client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY", "placeholder"))
@@ -17,7 +17,7 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
             response = _client.embeddings.create(input=batch, model=_MODEL)
             results.extend([item.embedding for item in response.data])
         return results
-    except Exception as e:
+    except OpenAIError as e:
         raise RuntimeError(f"Embedding failed: {e}") from e
 
 
