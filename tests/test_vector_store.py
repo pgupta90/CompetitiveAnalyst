@@ -1,5 +1,4 @@
 import pytest
-import chromadb
 from storage.vector_store import VectorStore
 
 SAMPLE_CHUNKS = [

@@ -52,16 +52,17 @@ class VectorStore:
         elif len(conditions) == 1:
             where = conditions[0]
 
-        count = self._collection.count()
-        if count == 0:
+        if self._collection.count() == 0:
             return []
 
-        actual_n = min(n_results, count)
-        kwargs = {"query_embeddings": [embedding], "n_results": actual_n}
+        kwargs = {"query_embeddings": [embedding], "n_results": n_results}
         if where:
             kwargs["where"] = where
 
-        results = self._collection.query(**kwargs)
+        try:
+            results = self._collection.query(**kwargs)
+        except Exception:
+            return []
         if not results["documents"] or not results["documents"][0]:
             return []
 
