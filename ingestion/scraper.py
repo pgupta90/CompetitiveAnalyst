@@ -2,13 +2,14 @@ import asyncio
 import sys
 import time
 
-from crawl4ai import AsyncWebCrawler
+from crawl4ai import AsyncWebCrawler, CrawlerRunConfig
 
 
-def scrape_url(url: str, delay: float = 2.0) -> str | None:
+def scrape_url(url: str, delay: float = 2.0, css_selector: str | None = None) -> str | None:
     async def _fetch():
+        config = CrawlerRunConfig(css_selector=css_selector) if css_selector else None
         async with AsyncWebCrawler() as crawler:
-            result = await crawler.arun(url=url)
+            result = await crawler.arun(url=url, config=config)
             if result.success and result.markdown:
                 return result.markdown
             return None

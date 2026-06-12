@@ -93,6 +93,30 @@ def chunk_reviews(text: str, competitor: str, url: str, date_scraped: str) -> li
     return chunks
 
 
+_REDDIT_UI_RE = re.compile(
+    r"submitted \d+|permalink|\[share\]|\[save\]|\[hide\]|\[report\]|loading\.\.\.",
+    re.I,
+)
+
+
+def _is_reddit_noise(text: str) -> bool:
+    return len(_REDDIT_UI_RE.findall(text)) >= 3
+
+
+def chunk_reddit(text: str, competitor: str, url: str, date_scraped: str) -> list[dict]:
+    parts = re.split(r"\n\s*---\s*\n", text)
+    if len(parts) == 1:
+        parts = re.split(r"\n{2,}", text)
+    chunks = []
+    for part in parts:
+        part = part.strip()
+        if len(part.split()) < 20 or _is_reddit_noise(part):
+            continue
+        event_date = _extract_date(part)
+        chunks.append(_make_chunk(part, competitor, "reddit", url, date_scraped, event_date, len(chunks)))
+    return chunks
+
+
 def chunk_by_tokens(text: str, max_tokens: int = 500, overlap: int = 50) -> list[str]:
     if overlap >= max_tokens:
         raise ValueError(f"overlap ({overlap}) must be less than max_tokens ({max_tokens})")

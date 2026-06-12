@@ -1,5 +1,5 @@
 import pytest
-from ingestion.chunker import chunk_changelog, chunk_reviews, chunk_by_tokens
+from ingestion.chunker import chunk_changelog, chunk_reviews, chunk_by_tokens, chunk_reddit
 
 DATE_SCRAPED = "2026-05-28"
 URL = "https://linear.app/changelog"
@@ -69,3 +69,27 @@ def test_chunk_by_tokens_short_text():
     short_text = "Just a short sentence."
     chunks = chunk_by_tokens(short_text, max_tokens=500, overlap=50)
     assert len(chunks) == 1
+
+
+REDDIT_URL = "https://www.reddit.com/r/Notion"
+REDDIT_TEXT = (
+    "Notion AI summarization has been incredible for my workflow this month and I genuinely think everyone on my team should start using it right away.\n\n"
+    "The new Notion calendar view is really great for project planning and keeping the whole team in sync with upcoming deadlines and milestones.\n\n"
+    "ok"
+)
+
+
+def test_chunk_reddit_basic():
+    chunks = chunk_reddit(REDDIT_TEXT, "notion", REDDIT_URL, DATE_SCRAPED)
+    assert len(chunks) >= 1
+    assert chunks[0]["source_type"] == "reddit"
+    assert chunks[0]["competitor"] == "notion"
+
+
+def test_chunk_reddit_skips_short_fragments():
+    chunks = chunk_reddit(REDDIT_TEXT, "notion", REDDIT_URL, DATE_SCRAPED)
+    assert all(len(c["text"].split()) >= 10 for c in chunks)
+
+
+def test_chunk_reddit_empty_text():
+    assert chunk_reddit("", "notion", REDDIT_URL, DATE_SCRAPED) == []

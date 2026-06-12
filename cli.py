@@ -3,8 +3,9 @@ from datetime import date
 import click
 from config import COMPETITORS
 from ingestion.scraper import scrape_url, scrape_paginated
-from ingestion.chunker import chunk_changelog, chunk_reviews
+from ingestion.chunker import chunk_changelog, chunk_reviews, chunk_reddit
 from ingestion.embedder import embed_texts
+from ingestion.reddit_scraper import fetch_subreddit_text
 from storage.vector_store import VectorStore
 from retrieval.retriever import retrieve
 from generation.answerer import answer, NO_DATA_MESSAGE
@@ -21,7 +22,8 @@ def cli():
 @click.argument("competitor")
 @click.option("--dry-run", is_flag=True, help="Print scraped text without storing.")
 @click.option("--pages", default=5, show_default=True, help="Number of G2 review pages to ingest.")
-def ingest(competitor: str, dry_run: bool, pages: int):
+@click.option("--reddit-posts", default=10, show_default=True, help="Number of Reddit posts to scrape per subreddit.")
+def ingest(competitor: str, dry_run: bool, pages: int, reddit_posts: int):
     """Scrape and index competitor changelog and G2 reviews."""
     if competitor not in COMPETITORS:
         click.echo(f"Unknown competitor '{competitor}'. Add it to config.py.", err=True)
@@ -61,6 +63,22 @@ def ingest(competitor: str, dry_run: bool, pages: int):
         elif review_pages:
             click.echo("  ⚠ Reviews scraped but produced no chunks.", err=True)
 
+    for reddit_url in cfg.get("reddit_urls", []):
+        label = reddit_url.split("/r/")[-1]
+        click.echo(f"→ Fetching Reddit {label}: {reddit_url}")
+        reddit_text = fetch_subreddit_text(reddit_url, max_posts=reddit_posts)
+        if reddit_text:
+            if dry_run:
+                click.echo(f"--- REDDIT {label} (dry run) ---")
+                click.echo(reddit_text[:2000])
+            else:
+                reddit_chunks = chunk_reddit(reddit_text, competitor, reddit_url, today)
+                all_chunks.extend(reddit_chunks)
+                if reddit_chunks:
+                    click.echo(f"  ✓ {len(reddit_chunks)} Reddit chunks ready")
+                else:
+                    click.echo("  ⚠ Reddit scraped but produced no chunks.", err=True)
+
     if dry_run or not all_chunks:
         if not dry_run:
             click.echo("⚠ No data ingested.")
@@ -97,6 +115,22 @@ def query(question: str, competitor: str | None, days: int):
 
     result = answer(question, chunks)
     click.echo(result)
+
+    # Data snapshot footer
+    sources = _store.get_sources(competitor=competitor)
+    total_indexed = sum(s["chunk_count"] for s in sources)
+    by_type: dict[str, int] = {}
+    dates: list[str] = []
+    for c in chunks:
+        src = c["metadata"]["source_type"]
+        by_type[src] = by_type.get(src, 0) + 1
+        dates.append(c["metadata"]["date_scraped"])
+    type_summary = " · ".join(f"{src} ({n})" for src, n in sorted(by_type.items()))
+    ingested_range = f"{min(dates)}" if min(dates) == max(dates) else f"{min(dates)} – {max(dates)}"
+    click.echo(f"\n{'─' * 60}")
+    click.echo(f"Data   {len(chunks)} of {total_indexed} indexed excerpts retrieved")
+    click.echo(f"Types  {type_summary}")
+    click.echo(f"Ingested  {ingested_range}")
 
 
 @cli.command("list-sources")
